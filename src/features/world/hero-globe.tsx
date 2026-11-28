@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StaticGlobe } from "./static-globe";
 import { detectWebGL, prefersReducedMotion, readLitePreference } from "./webgl";
 
@@ -15,6 +15,17 @@ export function HeroGlobe({ pins, label }: { pins: { id: string; lat: number; ln
   const [enabled, setEnabled] = useState(false);
   const [ready, setReady] = useState(false);
   const [reduced, setReduced] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // Stop rendering frames while the globe is scrolled out of view, so the page stays responsive.
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: "100px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const start = () => {
@@ -31,13 +42,13 @@ export function HeroGlobe({ pins, label }: { pins: { id: string; lat: number; ln
   }, []);
 
   return (
-    <div className="relative h-full w-full" role="img" aria-label={label}>
+    <div ref={boxRef} className="relative h-full w-full" role="img" aria-label={label}>
       <div className={`absolute inset-0 grid place-items-center transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}>
         <StaticGlobe className="w-[min(78vw,560px)]" spinning={!reduced} />
       </div>
       {enabled && (
         <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}>
-          <GlobeScene pins={pins} interactive={false} autoRotate reducedMotion={reduced} onReady={() => setReady(true)} />
+          <GlobeScene pins={pins} interactive={false} autoRotate reducedMotion={reduced} paused={!visible} onReady={() => setReady(true)} />
         </div>
       )}
     </div>

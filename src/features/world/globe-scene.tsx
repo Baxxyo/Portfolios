@@ -109,10 +109,12 @@ function Earth({ onSelectSaudi, onReady }: Pick<Props, "onSelectSaudi" | "onRead
   );
   // Keep the visible hemisphere lit: the sun sits over the viewer's shoulder, so the
   // terminator and city lights stay visible on one edge wherever the camera goes.
+  const scratch = useMemo(() => ({ view: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) }), []);
   useFrame(({ camera }) => {
-    const view = camera.position.clone().normalize();
-    const right = new THREE.Vector3(0, 1, 0).cross(view).normalize();
-    uniforms.sunDir.value.copy(view.multiplyScalar(0.8).addScaledVector(right, -0.6).add(new THREE.Vector3(0, 0.3, 0)).normalize());
+    const { view, right, up } = scratch;
+    view.copy(camera.position).normalize();
+    right.crossVectors(up, view).normalize();
+    uniforms.sunDir.value.copy(view).multiplyScalar(0.8).addScaledVector(right, -0.6).addScaledVector(up, 0.3).normalize();
   });
   useEffect(() => onReady?.(), [onReady]);
 

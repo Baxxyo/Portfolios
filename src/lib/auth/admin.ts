@@ -11,17 +11,21 @@ export type AdminSession = { userId: string; email: string | null; mode: "supaba
 
 /**
  * Resolves the current admin from the request. Never trusts client-supplied ids or flags:
- * Supabase mode validates the JWT with the Auth server (getUser) and checks `public.is_admin()` in the database.
+ * Supabase mode verifies the session JWT (getClaims) and checks `public.is_admin()` in the database.
  */
 export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const mode = getDataMode();
   if (mode === "supabase") {
     const supabase = await createSessionClient();
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) return null;
+    // getClaims verifies the JWT signature (locally with the project's signing keys when available), which
+    // saves a round trip to the Auth server on every request; is_admin() is then checked in the database.
+    const { data, error } = await supabase.auth.getClaims();
+    const sub = data?.claims?.sub;
+    if (error || !sub) return null;
     const { data: isAdmin, error: rpcError } = await supabase.rpc("is_admin");
     if (rpcError || isAdmin !== true) return null;
-    return { userId: data.user.id, email: data.user.email ?? null, mode };
+    const email = typeof data.claims.email === "string" ? data.claims.email : null;
+    return { userId: sub, email, mode };
   }
   if (mode === "demo") {
     const creds = getDemoCredentials();

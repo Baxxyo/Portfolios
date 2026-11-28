@@ -173,7 +173,10 @@ npm run check       # lint + typecheck + unit/integration + production build
 2. Set `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and, optionally,
    `MAPBOX_ACCESS_TOKEN`. Do **not** set `DEMO_MODE` in production.
 3. Supabase → Authentication → URL Configuration: set the Site URL to your domain.
-4. Deploy. Public pages are cached and refreshed on every CMS change. `/admin` is always dynamic and
+4. `vercel.json` runs the server functions in Singapore (`sin1`), next to the Supabase project
+   (`ap-southeast-1`). Every admin page talks to the database several times, so keeping both in the same
+   region matters a lot for speed. If your Supabase project is elsewhere, change the region to match.
+5. Deploy. Public pages are cached and refreshed on every CMS change. `/admin` is always dynamic and
    `noindex`.
 
 ## Pushing to GitHub
