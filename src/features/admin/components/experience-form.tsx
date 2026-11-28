@@ -22,6 +22,10 @@ import { MediaPicker } from "./media-picker";
 import { StatusBadge } from "./status-badge";
 import { ConfirmButton } from "./confirm-button";
 import { useFeedback } from "./feedback";
+import { LocationDialog } from "./location-manager";
+import { SkillDialog } from "./skill-manager";
+import { QuickUpload } from "./quick-upload";
+import { QuickAchievementDialog, type LinkedAchievement } from "./quick-achievement";
 
 const L = () => ({ en: "", ar: "" });
 
@@ -53,14 +57,16 @@ function toFormValues(e: Experience | null): ExperienceFormValues {
   };
 }
 
-const SECTIONS = ["basic", "content", "type", "location", "dates", "role", "custom", "skills", "media", "related", "seo"] as const;
+const SECTIONS = ["basic", "content", "type", "location", "dates", "role", "custom", "skills", "achievements", "media", "related", "seo"] as const;
 
 export function ExperienceForm({
   experience,
   types,
-  locations,
-  skills,
-  media,
+  locations: initialLocations,
+  skills: initialSkills,
+  media: initialMedia,
+  achievements: initialAchievements = [],
+  geocoding = false,
   others,
   history,
 }: {
@@ -69,9 +75,17 @@ export function ExperienceForm({
   locations: Location[];
   skills: Skill[];
   media: Media[];
+  achievements?: LinkedAchievement[];
+  geocoding?: boolean;
   others: Pick<Experience, "id" | "slug" | "title">[];
   history: AuditEntry[];
 }) {
+  // Lists the editor can add to in place (new location, skill, upload, achievement) without leaving the form.
+  const [locations, setLocations] = useState(initialLocations);
+  const [skills, setSkills] = useState(initialSkills);
+  const [media, setMedia] = useState(initialMedia);
+  const [achievements, setAchievements] = useState(initialAchievements);
+  const [quick, setQuick] = useState<"location" | "skill" | "achievement" | null>(null);
   const t = useTranslations("admin.experiences");
   const tc = useTranslations("admin.common");
   const tp = useTranslations("publishing");
@@ -106,6 +120,21 @@ export function ExperienceForm({
   const typeId = useWatch({ control: form.control, name: "typeId" });
   const selectedType = types.find((ty) => ty.id === typeId) ?? null;
   const { isDirty } = form.formState;
+
+  // A <select> can only take a new value once its <option> is rendered, so selections of items created in
+  // place are applied after the list update commits.
+  const pendingSelect = useRef<{ locationId?: string; coverMediaId?: string }>({});
+  useEffect(() => {
+    const { locationId, coverMediaId } = pendingSelect.current;
+    if (locationId && locations.some((l) => l.id === locationId)) {
+      form.setValue("locationId", locationId, { shouldDirty: true, shouldValidate: true });
+      delete pendingSelect.current.locationId;
+    }
+    if (coverMediaId && media.some((m) => m.id === coverMediaId)) {
+      form.setValue("coverMediaId", coverMediaId, { shouldDirty: true });
+      delete pendingSelect.current.coverMediaId;
+    }
+  }, [locations, media, form]);
 
   // Live publication checklist computed from the current (unsaved) values.
   const readiness = useMemo(() => {
@@ -290,10 +319,10 @@ export function ExperienceForm({
               </option>
             ))}
           </Select>
-          <NextLink href="/admin/locations" className="inline-flex items-center gap-1 text-xs text-cyan hover:underline" target="_blank">
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Button variant="secondary" size="sm" onClick={() => setQuick("location")}>
+            <Plus className="h-4 w-4" aria-hidden />
             {t("newLocation")}
-          </NextLink>
+          </Button>
           <Toggle form={form} name="showOnMap" label={t("fields.showOnMap")} help={t("fields.showOnMapHelp")} />
         </Section>
 
@@ -331,7 +360,7 @@ export function ExperienceForm({
 
         <Section id="sec-skills" title={t("sections.skills")}>
           {skills.length === 0 ? (
-            <p className="text-sm text-mist">{t("noSkills")}</p>
+            <p className="text-sm text-mist">{t("noSkillsYet")}</p>
           ) : (
             <Controller
               control={form.control}
@@ -355,6 +384,37 @@ export function ExperienceForm({
               }}
             />
           )}
+          <Button variant="secondary" size="sm" onClick={() => setQuick("skill")}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {t("addSkill")}
+          </Button>
+        </Section>
+
+        <Section id="sec-achievements" title={t("sections.achievements")}>
+          {!experience ? (
+            <p className="text-sm text-mist">{t("achievementsSaveFirst")}</p>
+          ) : (
+            <>
+              {achievements.length === 0 ? (
+                <p className="text-sm text-mist">{t("noAchievements")}</p>
+              ) : (
+                <ul className="divide-y divide-line rounded-xl border border-line">
+                  {achievements.map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                      <NextLink href={`/admin/achievements/${a.id}`} className="min-w-0 truncate text-white hover:underline">
+                        {pickWithFallback(a.title, locale) || a.slug}
+                      </NextLink>
+                      <StatusBadge status={a.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Button variant="secondary" size="sm" onClick={() => setQuick("achievement")}>
+                <Plus className="h-4 w-4" aria-hidden />
+                {t("addAchievement")}
+              </Button>
+            </>
+          )}
         </Section>
 
         <Section id="sec-media" title={t("sections.media")}>
@@ -371,6 +431,19 @@ export function ExperienceForm({
           <div>
             <p className="admin-label">{t("fields.gallery")}</p>
             <Controller control={form.control} name="mediaIds" render={({ field }) => <MediaPicker media={media} value={field.value ?? []} onChange={field.onChange} label={t("fields.gallery")} />} />
+          </div>
+          <div className="space-y-1">
+            <QuickUpload
+              label={t("uploadHere")}
+              onUploaded={(m) => {
+                setMedia((list) => [m, ...list]);
+                form.setValue("mediaIds", [...(form.getValues("mediaIds") ?? []), m.id], { shouldDirty: true });
+                if (m.kind === "image" && !form.getValues("coverMediaId") && !pendingSelect.current.coverMediaId) {
+                  pendingSelect.current.coverMediaId = m.id;
+                }
+              }}
+            />
+            <p className="admin-help">{t("uploadHereHelp")}</p>
           </div>
         </Section>
 
@@ -546,6 +619,44 @@ export function ExperienceForm({
           </div>
         )}
       </aside>
+
+      {quick === "location" && (
+        <LocationDialog
+          location={null}
+          geocoding={geocoding}
+          onClose={() => setQuick(null)}
+          onSaved={(loc) => {
+            pendingSelect.current.locationId = loc.id;
+            setLocations((list) => [...list, loc]);
+            setQuick(null);
+            feedback.success(tc("saved"));
+          }}
+        />
+      )}
+      {quick === "skill" && (
+        <SkillDialog
+          skill={null}
+          categories={[...new Set(skills.map((s) => s.category))].sort()}
+          onClose={() => setQuick(null)}
+          onSaved={(skill) => {
+            setSkills((list) => [...list, skill]);
+            form.setValue("skillIds", [...(form.getValues("skillIds") ?? []), skill.id], { shouldDirty: true });
+            setQuick(null);
+            feedback.success(tc("saved"));
+          }}
+        />
+      )}
+      {quick === "achievement" && experience && (
+        <QuickAchievementDialog
+          experienceId={experience.id}
+          onClose={() => setQuick(null)}
+          onSaved={(a) => {
+            setAchievements((list) => [...list, a]);
+            setQuick(null);
+            feedback.success(tc("saved"));
+          }}
+        />
+      )}
     </form>
   );
 }

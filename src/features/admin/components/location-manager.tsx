@@ -10,7 +10,7 @@ import type { Location } from "@/lib/domain/types";
 import { pickWithFallback } from "@/lib/domain/types";
 import type { Locale } from "@/i18n/routing";
 import { locationInputSchema, type LocationFormValues, type LocationInput } from "@/lib/validation/entities";
-import { slugify } from "@/lib/validation/common";
+import { autoSlug, slugify } from "@/lib/validation/common";
 import { deleteLocation, geocodeLocation, saveLocation, type GeocodeResult } from "@/features/admin/actions/locations";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -100,7 +100,17 @@ export function LocationManager({ locations, usage, geocoding }: { locations: Lo
   );
 }
 
-function LocationDialog({ location, geocoding, onClose, onSaved }: { location: Location | null; geocoding: boolean; onClose: () => void; onSaved: () => void }) {
+export function LocationDialog({
+  location,
+  geocoding,
+  onClose,
+  onSaved,
+}: {
+  location: Location | null;
+  geocoding: boolean;
+  onClose: () => void;
+  onSaved: (saved: Location) => void;
+}) {
   const t = useTranslations("admin.locations");
   const tc = useTranslations("admin.common");
   const feedback = useFeedback();
@@ -128,16 +138,23 @@ function LocationDialog({ location, geocoding, onClose, onSaved }: { location: L
     form.setValue("longitude", ln, { shouldDirty: true, shouldValidate: true });
   };
 
-  const onSubmit = form.handleSubmit((data) =>
+  const submit = form.handleSubmit((data) =>
     start(async () => {
       const r = await saveLocation(location?.id ?? null, data);
       if (!r.ok) {
         for (const [path, message] of Object.entries(r.fieldErrors ?? {})) form.setError(path as never, { type: "server", message });
         return feedback.error(r.error);
       }
-      onSaved();
+      onSaved(r.data);
     }),
   );
+  // The dialog can open inside another form (the experience editor): keep its submit from reaching that form,
+  // and fill the URL slug from the name when it was left empty.
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.stopPropagation();
+    if (!form.getValues("slug")) form.setValue("slug", autoSlug(form.getValues("name.en"), "place"));
+    return submit(e);
+  };
 
   return (
     <Dialog open onClose={onClose} labelledBy={titleId} wide>
@@ -147,7 +164,7 @@ function LocationDialog({ location, geocoding, onClose, onSaved }: { location: L
         </h2>
         <LocalizedField form={form} name="name" label={t("name")} required />
         <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-          <Field form={form} name="slug" label={tc("slug")} required dir="ltr" />
+          <Field form={form} name="slug" label={tc("slug")} help={tc("slugAutoHelp")} dir="ltr" />
           <Button variant="secondary" onClick={() => form.setValue("slug", slugify(form.getValues("name.en") ?? ""), { shouldValidate: true })}>
             {tc("generateSlug")}
           </Button>

@@ -20,7 +20,7 @@ export async function saveAchievement(id: string | null, values: unknown) {
     const saved = id ? await repo.updateAchievement(id, input) : await repo.createAchievement(input);
     await repo.addAudit({ entity: "achievement", entityId: saved.id, action: id ? "update" : "create", summary: saved.slug, snapshot: saved });
     if (saved.status === "published") revalidatePublicContent();
-    return { id: saved.id };
+    return { id: saved.id, slug: saved.slug, title: saved.title, status: saved.status };
   });
 }
 

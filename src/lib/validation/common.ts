@@ -95,3 +95,8 @@ export function toFieldErrors(error: z.ZodError): FieldErrors {
   }
   return out;
 }
+
+/** A URL slug from the English text, or `<prefix>-<random>` when there is none (e.g. an Arabic-only name). */
+export function autoSlug(english: string | undefined, prefix: string): string {
+  return slugify(english ?? "") || `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
+}

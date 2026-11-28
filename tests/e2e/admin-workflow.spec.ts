@@ -119,3 +119,59 @@ test("sample content is never public", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap).not.toContain("sample-");
 });
+
+test("adds a location, skill, file and achievement without leaving the experience editor", async ({ page }) => {
+  await login(page);
+  const s = `${stamp}x`;
+  await page.goto("/admin/experiences/new");
+  await page.locator('[name="slug"]').fill(`inline-${s}`);
+  await fillLocalized(page, "title", `Inline ${s}`, "تجربة مباشرة");
+  await page.locator('[name="typeId"]').selectOption({ index: 1 });
+
+  // New location from inside the form (slug left empty on purpose).
+  await page.getByRole("button", { name: "New location" }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.locator('[name="name.en"]').fill(`Inline place ${s}`);
+  await dialog.locator('[name="name.ar"]').fill("مكان مباشر");
+  await dialog.locator('[name="latitude"]').fill("24.7136");
+  await dialog.locator('[name="longitude"]').fill("46.6753");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[name="locationId"] option:checked')).toHaveText(`Inline place ${s}`);
+  await expect(page).toHaveURL(/\/admin\/experiences\/new$/); // the experience itself was not submitted
+
+  // New skill, selected automatically.
+  await page.getByRole("button", { name: "Add a new skill" }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator('[name="name.en"]').fill(`Skill ${s}`);
+  await dialog.locator('[name="name.ar"]').fill(`مهارة ${s}`);
+  await dialog.locator('[name="category"]').fill("Testing");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("group", { name: "Skills" }).getByRole("checkbox", { name: `Skill ${s}`, checked: true })).toBeAttached();
+
+  // Upload an image straight into the gallery.
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await page.locator('input[type="file"]').setInputFiles({ name: `cover-${s}.png`, mimeType: "image/png", buffer: png });
+  await expect(page.locator('[name="coverMediaId"] option:checked')).toHaveText(`cover-${s}`);
+
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/admin\/experiences\/[0-9a-f-]{36}$/);
+
+  // Achievement linked to the saved experience.
+  await page.getByRole("button", { name: "Add achievement" }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator('[name="title.en"]').fill(`Award ${s}`);
+  await dialog.locator('[name="title.ar"]').fill("جائزة");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("link", { name: `Award ${s}` })).toBeVisible();
+
+  // Everything was saved for real.
+  await page.reload();
+  await expect(page.locator('[name="locationId"] option:checked')).toHaveText(`Inline place ${s}`);
+  await expect(page.getByRole("link", { name: `Award ${s}` })).toBeVisible();
+});

@@ -177,7 +177,12 @@
     "unexpected": "An unexpected error occurred."
   },
   "publishing": {
-    "status": { "draft": "Draft", "review": "In review", "published": "Published", "archived": "Archived" },
+    "status": {
+      "draft": "Draft",
+      "review": "In review",
+      "published": "Published",
+      "archived": "Archived"
+    },
     "actions": {
       "submit": "Submit for review",
       "publish": "Publish",
@@ -302,7 +307,8 @@
       "date": "Date",
       "notConfigured": "Not configured",
       "demoBanner": "Demo mode: data is stored in a local file on this machine. Do not use for production.",
-      "unconfiguredBanner": "No data source configured. Set Supabase environment variables or enable demo mode."
+      "unconfiguredBanner": "No data source configured. Set Supabase environment variables or enable demo mode.",
+      "slugAutoHelp": "Leave empty to create it from the English name."
     },
     "overview": {
       "title": "Overview",
@@ -323,7 +329,11 @@
       "dataSource": "Data source",
       "geocoding": "Geocoding",
       "configured": "Configured",
-      "modes": { "supabase": "Supabase", "demo": "Local demo", "unconfigured": "Not configured" },
+      "modes": {
+        "supabase": "Supabase",
+        "demo": "Local demo",
+        "unconfigured": "Not configured"
+      },
       "quickActions": "Quick actions",
       "newExperience": "New experience",
       "newType": "New type"
@@ -348,7 +358,8 @@
         "related": "Related experiences & links",
         "publishing": "Publishing",
         "seo": "SEO",
-        "history": "History"
+        "history": "History",
+        "achievements": "Achievements"
       },
       "fields": {
         "title": "Title",
@@ -398,7 +409,14 @@
       "saveFirst": "Save the experience before changing its status.",
       "duplicated": "Duplicated as a new draft.",
       "deleted": "Experience deleted.",
-      "noHistory": "No history yet."
+      "noHistory": "No history yet.",
+      "addSkill": "Add a new skill",
+      "noSkillsYet": "No skills yet. Add one here; it is selected automatically.",
+      "achievementsSaveFirst": "Save the experience as a draft first, then you can add achievements to it here.",
+      "noAchievements": "No achievements linked to this experience yet.",
+      "addAchievement": "Add achievement",
+      "uploadHere": "Upload images or PDFs",
+      "uploadHereHelp": "Uploaded files are added to this experience's gallery and to the Media library. The first image becomes the cover if none is set."
     },
     "types": {
       "title": "Experience types",
@@ -491,7 +509,8 @@
       "date": "Date",
       "experience": "Related experience",
       "externalUrl": "Verification URL",
-      "media": "Certificates & images"
+      "media": "Certificates & images",
+      "quickHint": "Saved as a draft linked to this experience. Publish it from Achievements when it is ready."
     },
     "journey": {
       "title": "Journey",
@@ -499,7 +518,12 @@
       "new": "New stop",
       "edit": "Edit stop",
       "theme": "Visual theme",
-      "themes": { "violet": "Violet", "cyan": "Cyan", "silver": "Silver", "aurora": "Aurora" },
+      "themes": {
+        "violet": "Violet",
+        "cyan": "Cyan",
+        "silver": "Silver",
+        "aurora": "Aurora"
+      },
       "location": "Camera location",
       "locationHelp": "Optional. Defaults to the first linked experience that has coordinates.",
       "experiences": "Linked experiences",

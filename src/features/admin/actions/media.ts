@@ -5,6 +5,7 @@ import { z } from "zod";
 import { MEDIA_RULES, mediaMetaSchema } from "@/lib/validation/entities";
 import { RepositoryError } from "@/lib/data/repository";
 import { revalidatePublicContent } from "@/lib/revalidate";
+import { withMediaUrls } from "@/features/admin/data";
 import { adminAction, ActionValidationError, idSchema, parseOrThrow } from "./result";
 
 const EXT: Record<string, string> = {
@@ -72,7 +73,8 @@ export async function uploadMedia(form: FormData) {
         width: upload.width, height: upload.height, alt: meta.alt, title: meta.title,
       });
       await repo.addAudit({ entity: "media", entityId: media.id, action: "upload", summary: path });
-      return { id: media.id };
+      const [withUrl] = await withMediaUrls([media], storage);
+      return withUrl;
     } catch (error) {
       await storage.remove(upload.bucket, path).catch(() => undefined); // avoid orphaned files
       throw error;

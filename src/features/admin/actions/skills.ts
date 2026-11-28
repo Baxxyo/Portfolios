@@ -10,7 +10,7 @@ export async function saveSkill(id: string | null, values: unknown) {
     const saved = id ? await repo.updateSkill(parseOrThrow(idSchema, id), input) : await repo.createSkill(input);
     await repo.addAudit({ entity: "skill", entityId: saved.id, action: id ? "update" : "create", summary: saved.slug });
     revalidatePublicContent();
-    return { id: saved.id };
+    return saved;
   });
 }
 

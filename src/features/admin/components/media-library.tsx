@@ -18,9 +18,9 @@ import { ConfirmButton } from "./confirm-button";
 import { useErrorText } from "./fields";
 import { useFeedback } from "./feedback";
 
-const ACCEPT = [...MEDIA_RULES.image.mimeTypes, ...MEDIA_RULES.pdf.mimeTypes].join(",");
+export const ACCEPT = [...MEDIA_RULES.image.mimeTypes, ...MEDIA_RULES.pdf.mimeTypes].join(",");
 
-function clientCheck(file: File): string | null {
+export function clientCheck(file: File): string | null {
   const isPdf = file.type === "application/pdf";
   const rule = isPdf ? MEDIA_RULES.pdf : MEDIA_RULES.image;
   if (!(rule.mimeTypes as readonly string[]).includes(file.type)) return "fileType";
@@ -28,7 +28,7 @@ function clientCheck(file: File): string | null {
   return null;
 }
 
-async function imageSize(file: File): Promise<{ width: number; height: number } | null> {
+export async function imageSize(file: File): Promise<{ width: number; height: number } | null> {
   if (!file.type.startsWith("image/")) return null;
   try {
     const bitmap = await createImageBitmap(file);

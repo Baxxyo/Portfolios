@@ -12,7 +12,7 @@ export async function saveLocation(id: string | null, values: unknown) {
     const saved = id ? await repo.updateLocation(parseOrThrow(idSchema, id), input) : await repo.createLocation(input);
     await repo.addAudit({ entity: "location", entityId: saved.id, action: id ? "update" : "create", summary: saved.slug, snapshot: saved });
     revalidatePublicContent();
-    return { id: saved.id, name: saved.name, latitude: saved.latitude, longitude: saved.longitude };
+    return saved;
   });
 }
 

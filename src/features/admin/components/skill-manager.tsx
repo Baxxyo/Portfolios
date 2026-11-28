@@ -10,7 +10,7 @@ import type { Skill } from "@/lib/domain/types";
 import { pickWithFallback } from "@/lib/domain/types";
 import type { Locale } from "@/i18n/routing";
 import { skillInputSchema, type SkillFormValues, type SkillInput } from "@/lib/validation/entities";
-import { slugify } from "@/lib/validation/common";
+import { autoSlug, slugify } from "@/lib/validation/common";
 import { deleteSkill, saveSkill } from "@/features/admin/actions/skills";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -97,7 +97,17 @@ export function SkillManager({ skills, usage }: { skills: Skill[]; usage: Record
   );
 }
 
-function SkillDialog({ skill, categories, onClose, onSaved }: { skill: Skill | null; categories: string[]; onClose: () => void; onSaved: () => void }) {
+export function SkillDialog({
+  skill,
+  categories,
+  onClose,
+  onSaved,
+}: {
+  skill: Skill | null;
+  categories: string[];
+  onClose: () => void;
+  onSaved: (saved: Skill) => void;
+}) {
   const t = useTranslations("admin.skills");
   const tc = useTranslations("admin.common");
   const feedback = useFeedback();
@@ -107,16 +117,21 @@ function SkillDialog({ skill, categories, onClose, onSaved }: { skill: Skill | n
     resolver: zodResolver(skillInputSchema),
     defaultValues: { slug: skill?.slug ?? "", name: skill?.name ?? { en: "", ar: "" }, category: skill?.category ?? "", icon: skill?.icon ?? "", isActive: skill?.isActive ?? true },
   });
-  const onSubmit = form.handleSubmit((data) =>
+  const submit = form.handleSubmit((data) =>
     start(async () => {
       const r = await saveSkill(skill?.id ?? null, data);
       if (!r.ok) {
         for (const [path, message] of Object.entries(r.fieldErrors ?? {})) form.setError(path as never, { type: "server", message });
         return feedback.error(r.error);
       }
-      onSaved();
+      onSaved(r.data);
     }),
   );
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.stopPropagation(); // may be opened from inside the experience editor's form
+    if (!form.getValues("slug")) form.setValue("slug", autoSlug(form.getValues("name.en"), "skill"));
+    return submit(e);
+  };
   return (
     <Dialog open onClose={onClose} labelledBy={titleId} wide>
       <form onSubmit={onSubmit} noValidate className="space-y-5">
@@ -125,7 +140,7 @@ function SkillDialog({ skill, categories, onClose, onSaved }: { skill: Skill | n
         </h2>
         <LocalizedField form={form} name="name" label={tc("name")} required help={t("duplicateHint")} />
         <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
-          <Field form={form} name="slug" label={tc("slug")} required dir="ltr" />
+          <Field form={form} name="slug" label={tc("slug")} help={tc("slugAutoHelp")} dir="ltr" />
           <Button variant="secondary" onClick={() => form.setValue("slug", slugify(form.getValues("name.en") ?? ""), { shouldValidate: true })}>
             {tc("generateSlug")}
           </Button>
